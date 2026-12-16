@@ -37,6 +37,17 @@ local bridge_active = bridge_commands.init({
   instance = instance,
 })
 
+-- Cards unlocked during a run are saved at once (unlock_card) and queued in
+-- unlock_notify.jkr; the game shows them as pausing overlays at the next run
+-- start (start_run -> unlock_notify) that only a click dismisses. A bridge
+-- client cannot click them, so the new run froze before blind select with
+-- blind_on_deck unset. Skip the popup only: the unlock itself is already saved.
+if bridge_active and type(create_unlock_overlay) == 'function' then
+  create_unlock_overlay = function(key)
+    sendDebugMessage('MCP: skipped unlock popup for ' .. tostring(key), mod.id)
+  end
+end
+
 local _original_love_update = love.update
 
 function love.update(dt)
