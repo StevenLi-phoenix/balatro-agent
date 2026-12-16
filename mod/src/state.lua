@@ -555,11 +555,19 @@ local function blind_select_button()
   return ui and ui.get_UIE_by_ID and ui:get_UIE_by_ID('select_blind_button')
 end
 
+-- The end-of-run overlay offers "start new run" (notify_then_setup_run) both on
+-- GAME_OVER and after a win, where the state stays ROUND_EVAL under the
+-- "You win" overlay. Either way the next decision is starting a new run.
+local function end_of_run_overlay()
+  if not G or not G.OVERLAY_MENU then return false end
+  local restart = game_controls.find_action_button(G.OVERLAY_MENU, 'notify_then_setup_run')
+  return game_controls.action_button_is_enabled(restart, 'notify_then_setup_run', true) and true or false
+end
+
 function State.decision_surface()
   if not G or not G.STATES then return nil end
-  if G.STATE == G.STATES.GAME_OVER then
-    local restart = game_controls.find_action_button(G.OVERLAY_MENU, 'notify_then_setup_run')
-    return game_controls.action_button_is_enabled(restart, 'notify_then_setup_run', true) and 'turn' or nil
+  if G.STATE == G.STATES.GAME_OVER or (G.GAME and G.GAME.won and G.OVERLAY_MENU) then
+    return end_of_run_overlay() and 'turn' or nil
   end
   if not game_controls.can_accept_input() then return nil end
   if resolve_open_pack() then
@@ -619,6 +627,11 @@ local function compute_legal_actions(surface)
     -- Targets supplied with the request can enable a card that is unusable with the current highlight.
     actions[#actions + 1] = 'select_booster_card'
     actions[#actions + 1] = 'skip_booster'
+  elseif surface == 'turn' and end_of_run_overlay() then
+    -- Both act from this overlay; can_accept_input() below is false under it.
+    actions[#actions + 1] = 'new_game'
+    if G.STAGE == G.STAGES.RUN then actions[#actions + 1] = 'restart' end
+    return actions
   elseif surface == 'turn' and G.STATE == G.STATES.ROUND_EVAL then
     actions[#actions + 1] = 'cash_out'
   end
